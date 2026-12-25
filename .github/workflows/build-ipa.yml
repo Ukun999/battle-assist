@@ -5,11 +5,9 @@ on:
     branches: [main]
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip sources
-        run: unzip -o source.zip
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project

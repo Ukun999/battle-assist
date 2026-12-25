@@ -1,0 +1,35 @@
+workflows:
+  ios-unsigned:
+    name: iOS unsigned IPA
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build unsigned IPA
+        script: |
+          set -eux
+          rm -rf _src build Payload battle-assist-unsigned.ipa
+          mkdir -p _src
+          unzip -o source.zip -d _src
+          find _src -maxdepth 3 -print | head -n 100
+          PROJ_YML=$(find _src -name project.yml | head -n 1)
+          if [ -z "$PROJ_YML" ]; then echo "project.yml not found"; exit 1; fi
+          cd "$(dirname "$PROJ_YML")"
+          cat project.yml
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen generate
+          PROJ=$(find . -maxdepth 2 -name '*.xcodeproj' | head -n 1)
+          if [ -z "$PROJ" ]; then echo "xcodeproj not found"; exit 1; fi
+          xcodebuild -list -project "$PROJ"
+          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{flag=1; next} flag && NF {print $1; exit}')
+          echo "Scheme: $SCHEME"
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos -derivedDataPath "$CM_BUILD_DIR/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP=$(find "$CM_BUILD_DIR/build/Build/Products" -name '*.app' | head -n 1)
+          if [ -z "$APP" ]; then echo "app not found"; exit 1; fi
+          mkdir -p "$CM_BUILD_DIR/Payload"
+          cp -R "$APP" "$CM_BUILD_DIR/Payload/"
+          cd "$CM_BUILD_DIR"
+          zip -r battle-assist-unsigned.ipa Payload
+          ls -lh battle-assist-unsigned.ipa
+    artifacts:
+      - "*.ipa"
